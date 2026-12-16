@@ -1,9 +1,8 @@
-from csv import DictReader
 import pandas as pd
+from ecologits.electricity_mix_repository import ElectricityMix, electricity_mixes
 
-PATH = "src/data/electricity_mix.csv"
-#ATTENTION ! Il a deux fichiers avec le même nom, un dans data/electricity_mix.csv et l'autre dans src/data/electricity_mix.csv
-#vérifie que je modifie le bon fichier
+# Electricity mixes come from the installed EcoLogits package (same data as the other tabs).
+# The CSV files in data/ and src/data/ are no longer read.
 
 COUNTRY_CODES = [
     ("🌎 World", "WOR"),
@@ -37,7 +36,6 @@ COUNTRY_CODES = [
     ("🇸🇩 Sudan", "SDN"),
     ("🇸🇦 Saudi Arabia", "SAU"),
     ("🇷🇺 Russian Federation", "RUS"),
-    ("🇷🇸 Serbia and Montenegro", "SCG"),
     ("🇷🇴 Romania", "ROU"),
     ("🇶🇦 Qatar", "QAT"),
     ("🇵🇾 Paraguay", "PRY"),
@@ -141,35 +139,35 @@ COUNTRY_CODES = [
     ("🇦🇹 Austria", "AUT"),
     ("🇦🇷 Argentina", "ARG"),
     ("🇦🇴 Angola", "AGO"),
-    ("🇦 Netherlands Antilles", "ANT"),
     ("🇦🇲 Armenia", "ARM"),
     ("🇦🇱 Albania", "ALB"),
     ("🇦🇪 United Arab Emirates", "ARE"),
 ]
 
-def find_electricity_mix(code: str):
-    # TODO: Maybe more optimal to construct database at the beginning of the app
-    #       in the same fashion as find_model
-    res = []
-    with open(PATH) as fd:
-        csv = DictReader(fd)
-        for row in csv:
-            res += [float(row[code])]
-    return res
+def find_electricity_mix(code: str) -> ElectricityMix:
+    """Electricity mix bundled with EcoLogits for a zone, falling back to the world average."""
+    mix = electricity_mixes.find_electricity_mix(zone=code)
+    if mix is None:
+        mix = electricity_mixes.find_electricity_mix(zone="WOR")
+    return mix
+
+
+MIX_COLUMNS = {
+    "gwp": "GHG emissions (kgCO2eq / kWh)",
+    "adpe": "Abiotic resources (kgSbeq / kWh)",
+    "pe": "Primary energy (MJ / kWh)",
+    "wue": "Off-site water consumption (L / kWh)",
+}
 
 
 def dataframe_electricity_mix(countries: list):
-    df = pd.read_csv("src/data/electricity_mix.csv")
-    df["name_unit"] = df["name"] + " (" + df["unit"] + ")"
-    df = df[["name_unit"] + [x[1] for x in COUNTRY_CODES if x[0] in countries]]
-
-    df_melted = df.melt(
-        id_vars=["name_unit"],
-        value_vars=[x[1] for x in COUNTRY_CODES if x[0] in countries],
-        var_name="country",
-        value_name="value",
-    )
-
-    df = df_melted.pivot(columns="name_unit", index="country", values="value")
-
+    rows = {}
+    for label, code in COUNTRY_CODES:
+        if label not in countries:
+            continue
+        mix = electricity_mixes.find_electricity_mix(zone=code)
+        if mix is not None:
+            rows[code] = {col: getattr(mix, attr) for attr, col in MIX_COLUMNS.items()}
+    df = pd.DataFrame.from_dict(rows, orient="index")
+    df.index.name = "country"
     return df

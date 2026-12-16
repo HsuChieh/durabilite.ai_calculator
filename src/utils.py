@@ -4,12 +4,30 @@ import math
 
 
 from ecologits.impacts.modeling import Impacts, Energy, GWP, ADPe, PE, WCF
+from ecologits.utils.range_value import RangeValue
 
 # from ecologits.tracers.utils import llm_impacts
 from pint import UnitRegistry, Quantity
 import streamlit as st
 import plotly.express as px
 import plotly.graph_objects as go
+
+def range_min(x):
+    """Lower bound of a RangeValue, or the number itself (EcoLogits returns plain floats when there is no range)."""
+    return x.min if isinstance(x, RangeValue) else x
+
+
+def range_max(x):
+    """Upper bound of a RangeValue, or the number itself."""
+    return x.max if isinstance(x, RangeValue) else x
+
+
+def mean_value(x):
+    """Midpoint of a RangeValue, or the number itself."""
+    if isinstance(x, RangeValue):
+        return (x.min + x.max) / 2
+    return x
+
 
 #####################################################################################
 ### UNITS DEFINITION
@@ -95,7 +113,7 @@ BOTTLED_WATERS_EQ = q("0.75 L")
 # From https://ourworldindata.org/population-growth
 ONE_PERCENT_WORLD_POPULATION = 80_000_000
 
-DAYS_IN_YEAR = 365.15
+DAYS_IN_YEAR = 365
 
 WORKDAYS_IN_YEAR_FRANCE = 251
 
@@ -174,8 +192,8 @@ AI_COMPANY_TO_DATA_CENTER_PROVIDER = { #A list that draws the connection between
 
 def format_energy(energy: Energy) -> Quantity:
     
-    val_min = q(energy.value.min, energy.unit)
-    val_max = q(energy.value.max, energy.unit)
+    val_min = q(range_min(energy.value), energy.unit)
+    val_max = q(range_max(energy.value), energy.unit)
     val_mean = (val_min + val_max)/2
     
     if val_max < q("1 kWh"):
@@ -188,8 +206,8 @@ def format_energy(energy: Energy) -> Quantity:
 
 def format_gwp(gwp: GWP) -> Quantity:
 
-    val_min = q(gwp.value.min, gwp.unit)
-    val_max =q(gwp.value.max, gwp.unit)
+    val_min = q(range_min(gwp.value), gwp.unit)
+    val_max =q(range_max(gwp.value), gwp.unit)
     val_mean = (val_min + val_max)/2
 
     if val_max < q("1 kgCO2eq"):
@@ -202,16 +220,16 @@ def format_gwp(gwp: GWP) -> Quantity:
 
 def format_adpe(adpe: ADPe) -> Quantity:
 
-    val_min = q(adpe.value.min, adpe.unit)
-    val_max = q(adpe.value.max, adpe.unit)
+    val_min = q(range_min(adpe.value), adpe.unit)
+    val_max = q(range_max(adpe.value), adpe.unit)
     val_mean = (val_min + val_max)/2
     return val_mean, val_min, val_max
 
 
 def format_pe(pe: PE) -> Quantity:
 
-    val_min = q(pe.value.min, pe.unit)
-    val_max = q(pe.value.max, pe.unit)
+    val_min = q(range_min(pe.value), pe.unit)
+    val_max = q(range_max(pe.value), pe.unit)
     val_mean = (val_min + val_max)/2
     
     if val_max < q("1 MJ"):
@@ -223,26 +241,27 @@ def format_pe(pe: PE) -> Quantity:
 
 
 def format_wcf(wcf: WCF) -> Quantity:
-    val = q(wcf.value, wcf.unit)
-    val_min = q(wcf.value.min, wcf.unit)
-    val_max = q(wcf.value.max, wcf.unit)
+    val_min = q(range_min(wcf.value), wcf.unit)
+    val_max = q(range_max(wcf.value), wcf.unit)
     val_mean = (val_min + val_max)/2
 
-    if val < q("1 L"):
-        val = val.to("mL")
+    if val_max < q("1 L"):
+        val_min = val_min.to("mL")
+        val_max = val_max.to("mL")
+        val_mean = val_mean.to("mL")
     return val_mean, val_min, val_max
 
 def range_percent_impact_one_sided(impacts: Impacts) -> float:
-    impacts_energy_mean = (impacts.energy.value.max + impacts.energy.value.min)/2
-    range_percent_energy_one_sided = (impacts.energy.value.max - impacts.energy.value.min) / (2* impacts_energy_mean) * 100
-    impacts_gwp_mean = (impacts.gwp.value.max + impacts.gwp.value.min)/2
-    range_percent_gwp_one_sided = (impacts.gwp.value.max - impacts.gwp.value.min) / (2* impacts_gwp_mean) * 100
-    impacts_adpe_mean = (impacts.adpe.value.max + impacts.adpe.value.min)/2
-    range_percent_adpe_one_sided = (impacts.adpe.value.max - impacts.adpe.value.min) / (2* impacts_adpe_mean) * 100
-    impacts_pe_mean = (impacts.pe.value.max + impacts.pe.value.min)/2
-    range_percent_pe_one_sided = (impacts.pe.value.max - impacts.pe.value.min) / (2* impacts_pe_mean) * 100
-    impacts_wcf_mean = (impacts.wcf.value.max + impacts.wcf.value.min)/2
-    range_percent_wcf_one_sided = (impacts.wcf.value.max - impacts.wcf.value.min) / (2* impacts_wcf_mean) * 100
+    impacts_energy_mean = (range_max(impacts.energy.value) + range_min(impacts.energy.value))/2
+    range_percent_energy_one_sided = (range_max(impacts.energy.value) - range_min(impacts.energy.value)) / (2* impacts_energy_mean) * 100
+    impacts_gwp_mean = (range_max(impacts.gwp.value) + range_min(impacts.gwp.value))/2
+    range_percent_gwp_one_sided = (range_max(impacts.gwp.value) - range_min(impacts.gwp.value)) / (2* impacts_gwp_mean) * 100
+    impacts_adpe_mean = (range_max(impacts.adpe.value) + range_min(impacts.adpe.value))/2
+    range_percent_adpe_one_sided = (range_max(impacts.adpe.value) - range_min(impacts.adpe.value)) / (2* impacts_adpe_mean) * 100
+    impacts_pe_mean = (range_max(impacts.pe.value) + range_min(impacts.pe.value))/2
+    range_percent_pe_one_sided = (range_max(impacts.pe.value) - range_min(impacts.pe.value)) / (2* impacts_pe_mean) * 100
+    impacts_wcf_mean = (range_max(impacts.wcf.value) + range_min(impacts.wcf.value))/2
+    range_percent_wcf_one_sided = (range_max(impacts.wcf.value) - range_min(impacts.wcf.value)) / (2* impacts_wcf_mean) * 100
         
     results = {
         "energy" : range_percent_energy_one_sided,
@@ -287,47 +306,7 @@ def split_impacts_u_e(impacts: Impacts) -> QImpacts:
 
 
 def average_range_impacts(x):
-    if isinstance(x, float):
-        return x
-    else:
-        return (x.max + x.min) / 2
-
-
-def format_impacts_expert(impacts: Impacts, display_range: bool) -> QImpacts:
-    if display_range:
-
-        return (
-            QImpacts(
-                energy=format_energy(impacts.energy),
-                gwp=format_gwp(impacts.gwp),
-                adpe=format_adpe(impacts.adpe),
-                pe=format_pe(impacts.pe),
-                wcf=format_wcf(impacts.wcf)
-            ),
-            impacts.usage,
-            impacts.embodied,
-        )
-
-    else:
-        energy = {
-            "value": (impacts.energy.value.max + impacts.energy.value.min) / 2,
-            "unit": impacts.energy.unit,
-        }
-        gwp = (impacts.gwp.value.max + impacts.gwp.value.min) / 2
-        adpe = (impacts.adpe.value.max + impacts.adpe.value.min) / 2
-        pe = (impacts.pe.value.max + impacts.pe.value.min) / 2
-        wcf = (impacts.wcf.value.max + impacts.wcf.value.min) / 2
-        return (
-            QImpacts(
-                energy=format_energy(energy),
-                gwp=format_gwp(gwp),
-                adpe=format_adpe(adpe),
-                pe=format_pe(pe),
-                wcf=format_wcf(wcf)
-            ),
-            impacts.usage,
-            impacts.embodied,
-        )
+    return mean_value(x)
 
 
 #####################################################################################
@@ -477,7 +456,7 @@ def impacts_adpe_unit_conversion(impacts_adpe_magnitude, impacts_adpe_units, com
         impacts_adpe_units = "mgSbeq"
     if adpe_impact <= 1 and impacts_adpe_units == "mgSbeq":
         adpe_impact *= 1000
-        impacts_adpe_units = "μSbeq"
+        impacts_adpe_units = "µgSbeq"
     if adpe_impact >= 1000 and impacts_adpe_units == "kgSbeq":
         adpe_impact /= 1000
         impacts_adpe_units = "tSbeq"
@@ -571,6 +550,9 @@ def range_plot(mean_val, min_val, max_val, unit):
         st.warning("Valeurs invalides pour le range plot.")
         return
     mean_clamped = min(max(mean_val, min_val), max_val)
+    # Models with exact parameters give min == max: pad the axis so the plot is not degenerate
+    pad = (max_val - min_val) * 0.05 or abs(mean_val) * 0.05 or 1
+    axis_range = [min_val - pad, max_val + pad]
 
     fig = go.Figure()
 
@@ -618,7 +600,7 @@ def range_plot(mean_val, min_val, max_val, unit):
     fig.update_layout(
         height=160,
         width=400,
-        xaxis=dict(range=[min_val, max_val], showgrid=False, showticklabels=False),
+        xaxis=dict(range=axis_range, showgrid=False, showticklabels=False),
         yaxis=dict(showticklabels=False),
         plot_bgcolor='white',
         margin=dict(l=60, r=60, t=10, b=40),

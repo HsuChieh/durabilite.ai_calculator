@@ -1,4 +1,7 @@
+import warnings
+
 import streamlit as st
+from ecologits.tracers.utils import ImpactsOutput, llm_impacts
 from .utils import (
     format_energy_eq_electric_vehicle,
     format_energy_eq_electricity_consumption_ireland,
@@ -27,8 +30,24 @@ from .utils import (
 ############################################################################################################
 
 
-def get_impacts(model, active_params, total_params, mix_ghg, mix_adpe, mix_pe):
-    return 1
+def get_impacts(provider: str, model_name: str, output_token_count: int) -> ImpactsOutput:
+    """Compute the impacts of one request, raising ValueError when EcoLogits reports an error.
+
+    llm_impacts is deprecated in EcoLogits 0.12 in favour of ecologits.estimations.text_impacts,
+    but text_impacts does not support Hugging Face models (Meta, Microsoft, Databricks...) yet,
+    so we keep llm_impacts for every provider until it does.
+    """
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", DeprecationWarning)
+        impacts = llm_impacts(
+            provider=provider,
+            model_name=model_name,
+            output_token_count=output_token_count,
+            request_latency=100000,
+        )
+    if impacts.has_errors:
+        raise ValueError("; ".join(e.message for e in impacts.errors))
+    return impacts
 
 
 ############################################################################################################
@@ -253,7 +272,7 @@ def display_equivalent_wcf(impacts, company_multiplier: float = 1, display_compa
 
     
     with col1:
-        impacts_wcf_magnitude, impacts_wcf_units = impacts_gwp_unit_conversion(impacts.wcf.magnitude, impacts.wcf.units, company_multiplier)        
+        impacts_wcf_magnitude, impacts_wcf_units = impacts_wcf_unit_conversion(impacts.wcf.magnitude, impacts.wcf.units, company_multiplier)        
         st.markdown(f"""<p style='font-size:30px;text-align: center;margin-bottom :2px'><strong>💧Water Consumption Footprint</p>""", unsafe_allow_html = True)
         st.markdown(f"""<p style='font-size:35px;text-align: center'> {impacts_wcf_magnitude:.3g} {impacts_wcf_units} </p>""", unsafe_allow_html = True)
        #TODO : fix every on of them so it has the right unit and the right magnitude after multiplying by company multiplyer

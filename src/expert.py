@@ -1,8 +1,8 @@
 import streamlit as st
 from ecologits.impacts.llm import compute_llm_impacts
-from ecologits.tracers.utils import DATACENTER_PUE, DATACENTER_WUE
+from ecologits.tracers.utils import PROVIDER_CONFIG_MAP
 
-from .utils import format_impacts, average_range_impacts, range_percent_impact_one_sided
+from .utils import format_impacts, average_range_impacts, range_percent_impact_one_sided, mean_value
 from .impacts import display_impacts
 from .electricity_mix import (
     COUNTRY_CODES,
@@ -107,24 +107,21 @@ def expert_mode():
         ########## Electricity mix ##########
 
         location = st.selectbox("Location", [x[0] for x in COUNTRY_CODES])
+        mix = find_electricity_mix([x[1] for x in COUNTRY_CODES if x[0] == location][0])
 
         col4, col5 = st.columns(2)
 
         with col4:
             mix_gwp = st.number_input(
                 "Electricity mix - GHG emissions [kgCO2eq / kWh]",
-                find_electricity_mix(
-                    [x[1] for x in COUNTRY_CODES if x[0] == location][0]
-                )[2],
+                mix.gwp,
                 format="%0.6f",
             )
             # disp_ranges = st.toggle('Display impact ranges', False)
         with col5:
             mix_adpe = st.number_input(
                 "Electricity mix - Abiotic resources [kgSbeq / kWh]",
-                find_electricity_mix(
-                    [x[1] for x in COUNTRY_CODES if x[0] == location][0]
-                )[0],
+                mix.adpe,
                 format="%0.13f",
             )
 
@@ -132,22 +129,31 @@ def expert_mode():
         with col6:
             mix_pe = st.number_input(
                 "Electricity mix - Primary energy [MJ / kWh]",
-                find_electricity_mix(
-                    [x[1] for x in COUNTRY_CODES if x[0] == location][0]
-                )[1],
+                mix.pe,
                 format="%0.3f",
             )
         with col7:
             mix_wue = st.number_input(
                 "Electricity mix - Off-site Water Usage Efficiency [L / kWh]",
-                find_electricity_mix(
-                    [x[1] for x in COUNTRY_CODES if x[0] == location][0]
-                )[4],
+                mix.wue,
                 format="%0.3f",
             )
 
-    datacenter_pue = DATACENTER_PUE[provider_exp.lower()]
-    datacenter_wue = DATACENTER_WUE[provider_exp.lower()]
+        ########## Datacenter ##########
+
+        provider_config = PROVIDER_CONFIG_MAP.get(df_filtered["provider"].values[0])
+        default_pue = mean_value(provider_config.datacenter_pue) if provider_config else 1.2
+        default_wue = mean_value(provider_config.datacenter_wue) if provider_config else 0.5
+
+        col8, col9 = st.columns(2)
+        with col8:
+            datacenter_pue = st.number_input(
+                "Datacenter Power Usage Effectiveness (PUE)", min_value=1.0, value=float(default_pue), format="%0.2f"
+            )
+        with col9:
+            datacenter_wue = st.number_input(
+                "Datacenter on-site Water Usage Effectiveness [L / kWh]", min_value=0.0, value=float(default_wue), format="%0.3f"
+            )
 
     impacts = compute_llm_impacts(
         model_active_parameter_count=active_params,
@@ -184,7 +190,7 @@ def expert_mode():
         )
 
 
-        col_ghg_comparison, col_adpe_comparison, col_pe_comparison, col_wcf_comparison = st.columns(4)
+        col_ghg_comparison, col_adpe_comparison, col_pe_comparison = st.columns(3)
 
         with col_ghg_comparison:
             fig_gwp = px.pie(
@@ -232,22 +238,7 @@ def expert_mode():
 
             st.plotly_chart(fig_pe)
 
-        with col_wcf_comparison:
-            fig_wcf = px.pie(
-                values = [
-                    average_range_impacts(usage.wcf.value), 
-                    average_range_impacts(embodied.wcf.value)],
-                names = ['usage', 'embodied'],
-                title='Water Consumption Footprint',
-                color_discrete_sequence=["#00BF63", "#0B3B36"],
-                width = 100
-                )
-            fig_wcf.update_layout(
-                showlegend=False, 
-                title={'text': 'Water Consumption<br>Footprint', 'x': 0.5, 'xanchor': 'center'}
-                )
-
-            st.plotly_chart(fig_wcf)
+        st.caption("Water consumption is usage-only in EcoLogits (no embodied water), so it has no comparison chart.")
 
     with st.expander("🌍️ Location impact"):
         st.markdown(

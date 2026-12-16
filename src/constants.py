@@ -8,17 +8,17 @@ PROMPTS = [
 ]
 PROMPTS = [(s + f" ({v} output tokens)", v) for (s, v) in PROMPTS]
 
-MODEL_REPOSITORY_URL = "https://raw.githubusercontent.com/genai-impact/ecologits/refs/heads/main/ecologits/data/models.json"
-
 main_models_openai = [
-    "chatgpt-4o-latest",
-    "gpt-3.5-turbo",
-    "gpt-4",
-    "gpt-4-turbo",
     "gpt-4o",
     "gpt-4o-mini",
-    "o1",
-    "o1-mini",
+    "gpt-4.1",
+    "gpt-4.1-mini",
+    "gpt-5",
+    "gpt-5-mini",
+    "gpt-5-nano",
+    "gpt-5.5",
+    "gpt-6-luna",
+    "gpt-6-sol",
 ]
 
 main_models_meta = [
@@ -46,23 +46,22 @@ main_models_msft = [
 ]
 
 main_models_anthropic = [
-    "claude-2.0",
-    "claude-2.1",
-    "claude-3-5-haiku-latest",
-    "claude-3-5-sonnet-latest",
-    "claude-3-7-sonnet-latest",
-    "claude-3-haiku-20240307",
-    "claude-3-opus-latest",
-    "claude-3-sonnet-20240229",
+    "claude-haiku-4-5-20251001",
+    "claude-sonnet-4-5-20250929",
+    "claude-opus-4-5-20251101",
+    "claude-sonnet-4-6",
+    "claude-opus-4-8",
+    "claude-haiku-5-5",
+    "claude-sonnet-5-5",
+    "claude-opus-5-5",
 ]
 
 main_models_cohere = [
-    "c4ai-aya-expanse-8b",
     "c4ai-aya-expanse-32b",
-    "command",
-    "command-light",
-    "command-r",
-    "command-r-plus",
+    "command-a-03-2025",
+    "command-r-08-2024",
+    "command-r-plus-08-2024",
+    "command-r7b-12-2024",
 ]
 
 main_models_google = [
@@ -71,10 +70,12 @@ main_models_google = [
     "google/gemma-2-27b",
     "google/codegemma-2b",
     "google/codegemma-7b",
-    "gemini-1.0-pro",
-    "gemini-1.5-pro",
-    "gemini-1.5-flash",
-    "gemini-2.0-flash",
+    "gemma-4-31b-it",
+    "gemini-2.5-flash-lite",
+    "gemini-2.5-flash",
+    "gemini-2.5-pro",
+    "gemini-3.5-flash",
+    "gemini-3.1-pro-preview",
 ]
 
 main_models_databricks = [
@@ -93,10 +94,12 @@ main_models_mistral = [
     "mistralai/Mathstral-7B-v0.1",
     "ministral-3b-latest",
     "ministral-8b-latest",
-    "mistral-tiny",
-    "mistral-small",
-    "mistral-medium",
+    "ministral-14b-latest",
+    "mistral-small-latest",
+    "mistral-medium-latest",
     "mistral-large-latest",
+    "codestral-latest",
+    "magistral-medium-latest",
 ]
 
 MAIN_MODELS = (

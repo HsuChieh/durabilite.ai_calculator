@@ -1,7 +1,8 @@
-import requests
 import json
+from importlib.resources import files
+
 import pandas as pd
-from .constants import MODEL_REPOSITORY_URL, MAIN_MODELS
+from .constants import MAIN_MODELS
 import streamlit as st
 
 
@@ -16,8 +17,7 @@ def clean_models_data(df, with_filter=True):
         'microsoft': 'Microsoft',
         'mistral-community': 'Mistral Community',
         'databricks': 'Databricks',
-        'azureopenai' : 'Microsoft', #présent dans ecologits mais pas ici. traité comme Openai
-        'huggingfacehub' : 'AWS' #présent dans ecologits mais pas ici. traité comme Openai
+        'google_genai': 'Google',
     }
 
 
@@ -36,7 +36,7 @@ def clean_models_data(df, with_filter=True):
         df.loc[df["provider"] == "huggingface_hub", "name"].str.split("/").str[0]
     )
     df["provider_clean"] = df["provider_clean"].fillna(df["provider"])
-    df["provider_clean"] = df["provider_clean"].replace(dict_providers, regex=True)
+    df["provider_clean"] = df["provider_clean"].map(lambda p: dict_providers.get(p, p))
 
     df["architecture_type"] = df["architecture"].apply(lambda x: x["type"])
     df["architecture_parameters"] = df["architecture"].apply(lambda x: x["parameters"])
@@ -76,8 +76,9 @@ def clean_models_data(df, with_filter=True):
 
 @st.cache_data
 def load_models(filter_main=True):
-    resp = requests.get(MODEL_REPOSITORY_URL)
-    data = json.loads(resp.text)
+    # Read the model list bundled with the installed EcoLogits package, so the dropdown
+    # always matches the models that llm_impacts can actually compute.
+    data = json.loads(files("ecologits").joinpath("data/models.json").read_text(encoding="utf-8"))
     df = pd.DataFrame(data["models"])
 
     return clean_models_data(df, filter_main)

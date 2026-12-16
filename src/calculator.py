@@ -1,6 +1,5 @@
 import streamlit as st
 
-from ecologits.tracers.utils import llm_impacts
 from .impacts import get_impacts, display_impacts, display_equivalent_energy, display_equivalent_ghg, display_equivalent_wcf
 from .utils import format_impacts, range_percent_impact_one_sided
 from .content import WARNING_CLOSED_SOURCE, WARNING_MULTI_MODAL, WARNING_BOTH, HOW_TO_TEXT
@@ -69,11 +68,10 @@ def calculator_mode():
             st.warning(WARNING_BOTH, icon="⚠️")
 
     try:
-        impacts = llm_impacts(
+        impacts = get_impacts(
             provider=provider_raw,
             model_name=model_raw,
             output_token_count=[x[1] for x in PROMPTS if x[0] == output_tokens][0],
-            request_latency=100000,
         )
 
         range_percent_impact_one_sided_calculated = range_percent_impact_one_sided(impacts)
@@ -99,5 +97,5 @@ def calculator_mode():
                 display_equivalent_wcf(impacts)
         
             
-    except Exception as e:
+    except ValueError:
         st.error('Could not find the model in the repository. Please try another model.')

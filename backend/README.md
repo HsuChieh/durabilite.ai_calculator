@@ -41,6 +41,8 @@ Vercel uses its FastAPI preset: `pyproject.toml` declares the dependencies and t
 (`[tool.vercel] entrypoint = "api.index:app"`), and every path goes to the app. Do not add a `vercel.json` rewrite
 to `/api/index`: it changes the path the app sees and every route returns 404.
 
-- Manual deploy from this folder: `npx vercel deploy --prod`
-- Git deploys: in the Vercel project settings, connect the GitHub repository and set **Root Directory** to `backend`.
+- Git deploys: the Vercel project is connected to this GitHub repository with **Root Directory** set to `backend`,
+  so every push to `main` redeploys production (other branches get preview deployments).
+- Manual deploy: run `npx vercel deploy --prod` from the **repository root**, not from `backend/`
+  (Vercel applies the Root Directory relative to where the command runs).
 - Optional: set `ALLOWED_ORIGINS` (comma-separated) to restrict which frontends may call the API. Default is `*`.

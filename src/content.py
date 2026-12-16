@@ -224,11 +224,11 @@ Contact us on [GenAI Impact](https://genai-impact.org/contact/)
 METHODOLOGY_TEXT = r"""
 ## 📖 Methodology
 
-**Notice: This section is mostly taken from the original Ecologits Calculator. Since this section is directly copied from the original [Ecologits Calculator](https://huggingface.co/spaces/genai-impact/ecologits-calculator), the "we" refers to the Ecologits team. Durabilité.ai's contribution exists at the company-level implimentation.**
+**Notice: This section is adapted from the [EcoLogits documentation](https://ecologits.ai/latest/methodology/llm_inference/) and the original [Ecologits Calculator](https://huggingface.co/spaces/genai-impact/ecologits-calculator), so "we" refers to the EcoLogits team. Durabilité.ai's contribution is the company-level implementation described in [Company-level impacts](#company-level-impacts). This calculator uses EcoLogits version 0.12.**
 
 We have developed a methodology to **estimate the energy consumption and environmental impacts for an LLM inference** based on request parameters and hypotheses on the data center location, the hardware used, the model architecture and more.
 
-In this section we will only cover the principles of the methodology related to the calculator. If you wish to learn more on the environmental impacts modeling of an LLM request checkout the 🌱 [EcoLogits documentation page](https://ecologits.ai/methodology/).
+In this section we will only cover the principles of the methodology related to the calculator. If you wish to learn more on the environmental impacts modeling of an LLM request checkout the 🌱 [EcoLogits documentation page](https://ecologits.ai/latest/methodology/).
 
 ### Modeling impacts of an LLM request
 
@@ -236,21 +236,52 @@ The environmental impacts of an LLM inference are split into the **usage impacts
 
 $$ I_{request} = I_{request}^u  + I_{request}^e $$
 
-$$ I_{request} = E_{request}*F_{em}+\frac{\Delta T}{\Delta L}*I_{server}^e $$
+$$ I_{request} = E_{request}*F_{em}+\frac{\Delta T}{B \times \Delta L}*I_{server}^e $$
 
 With,
 
 * $E_{request}$ the estimated energy consumption of the server and its cooling system.
-* $F_{em}$ the electricity mix that depends on the country and time.
-* $\frac{\Delta T}{\Delta L}$ the hardware usage ratio i.e. the computation time over the lifetime of the hardware.
-* $I_{server}^e$ the embodied impacts of the server.
+* $F_{em}$ the impact factor of the electricity mix, which depends on the country.
+* $\frac{\Delta T}{B \times \Delta L}$ the hardware usage ratio, i.e. the generation time over the lifetime of the hardware, shared between the $B$ requests processed at the same time.
+* $I_{server}^e$ the embodied impacts of the server and its GPUs.
 
-Additionally, to ⚡️ **direct energy consumption** the environmental impacts are expressed in **three dimensions (multi-criteria impacts)** that are:
+Additionally, to ⚡️ **direct energy consumption** the environmental impacts are expressed in **four dimensions (multi-criteria impacts)** that are:
 
 * 🌍 **Global Warming Potential** (GWP): Potential impact on global warming in kgCO2eq (commonly known as GHG/carbon emissions).
 * 🪨 **Abiotic Depletion Potential for Elements** (ADPe): Impact on the depletion of non-living resources such as minerals or metals in kgSbeq.
 * ⛽️ **Primary Energy** (PE): Total energy consumed from primary sources in MJ.
-* 💧 **Water Use** : Water consumption from this request. 
+* 💧 **Water Consumption Footprint** (WCF): Water withdrawn and not returned to its source (for example evaporated in cooling towers), in liters.
+
+#### ⚡️ Energy
+
+The energy consumed by the GPUs per output token is estimated with a regression on the number of active parameters of the model and the **batch size** $B$, the number of requests a server processes at the same time. We consider $B = 64$. The rest of the server is counted for the time it takes to generate the answer, divided by the batch size. The total is then multiplied by the **Power Usage Effectiveness** (PUE) of the data center to account for cooling and other equipment:
+
+$$ E_{request} = \text{PUE} \times E_{server} $$
+
+#### 💧 Water
+
+Water is consumed on-site by the data center (mostly for cooling) and off-site by the power plants that produce its electricity. Following [Li et al. (2025)](https://arxiv.org/abs/2304.03271), we use the **Water Usage Effectiveness** (WUE, in L/kWh) of the data center and of the local electricity mix:
+
+$$ WCF_{request} = E_{server} \times [WUE_{\text{on-site}} + \text{PUE} \times WUE_{\text{off-site}}] $$
+
+Water is only counted for the usage phase: the water used to manufacture servers and GPUs is not included yet, due to a lack of data.
+
+#### Data center of each provider
+
+The PUE, on-site WUE and data center location (which sets the electricity mix) depend on the AI provider. When a provider publishes several values, we use a range.
+
+| AI Provider | Cloud Provider | Location | PUE | WUE (L/kWh) |
+| --- | --- | --- | --- | --- |
+| Anthropic | AWS, Google | USA | 1.09 - 1.14 | 0.13 - 0.99 |
+| Cohere | Google | USA | 1.09 | 0.99 |
+| Google | Google | USA | 1.09 | 0.99 |
+| Open models (Hugging Face Hub: Meta, Microsoft, Databricks, Mistral open weights...) | AWS, Google | USA | 1.09 - 1.14 | 0.13 - 0.99 |
+| Mistral AI | Microsoft | Sweden | 1.16 | 0.09 |
+| OpenAI | Microsoft | USA | 1.20 | 0.569 |
+
+#### Error ranges
+
+The architecture of most proprietary models is not disclosed, so EcoLogits estimates a range of possible parameter counts. Combined with the provider ranges above, each impact is given as a minimum and a maximum. The calculator displays the middle of that range, and the error range is half the gap between minimum and maximum, as a percentage of the middle value. Models whose parameters are known exactly, at a provider with a single PUE and WUE, have no error range.
 
 ### Principles, Data and Hypotheses
 We use a **bottom-up methodology** to model impacts, meaning that we will estimate the impacts of low-level physical components to then estimate the impacts at software level (in that case an LLM inference). We also rely on **Life Cycle Approach (LCA) proxies and approach** to model both usage and embodied phases with multi-criteria impacts. If you are interested in this approach we recommend you to read the following [Boavizta](https://boavizta.org/) resources.
@@ -260,18 +291,29 @@ We use a **bottom-up methodology** to model impacts, meaning that we will estima
 * [Boavizta API documentation](https://doc.api.boavizta.org/)
 
 We leverage **open data to estimate the environmental impacts**, here is an exhaustive list of our data providers.
-* [LLM-Perf Leaderboard](https://huggingface.co/spaces/optimum/llm-perf-leaderboard) to estimate GPU energy consumption and latency based on the model architecture and number of output tokens.
-* [Boavizta API](https://github.com/Boavizta/boaviztapi) to estimate server embodied impacts and base energy consumption.
-* [ADEME Base Empreinte®](https://base-empreinte.ademe.fr/) for electricity mix impacts per country.
-* [World Resource Institute](https://www.wri.org/research/guidance-calculating-water-use-embedded-purchased-electricity) for the water withdrawal factor (WWF) and water consumption factor (WCF) for different countries. 
-* [Various sources from companies' sustainability reports](https://docs.google.com/spreadsheets/d/1XvKNhqJJ3e0wlUlSOcv-HS8jIwjCJBEQYgNhkVwA7ac/edit?usp=sharing) for their on-site water usage efficiencies and power usage efficiencies.
+* [ML.ENERGY Leaderboard](https://ml.energy/leaderboard/) to estimate GPU energy consumption and generation latency, measured with vLLM on NVIDIA H100 GPUs.
+* [Lees-Perasso et al. (2026)](https://librairie.ademe.fr/economie-circulaire-et-dechets/9103-analyse-de-cycle-de-vie-de-gpu-cartes-graphiques-pour-l-intelligence-artificielle.html) and [Boavizta API](https://github.com/Boavizta/boaviztapi) to estimate GPU and server embodied impacts and base energy consumption.
+* [Our World in Data](https://ourworldindata.org/electricity-mix) for the GHG emissions of the electricity mix per country, and [ADEME Base Empreinte®](https://base-empreinte.ademe.fr/) for its abiotic resources and primary energy.
+* [World Resource Institute](https://www.wri.org/research/guidance-calculating-water-use-embedded-purchased-electricity) for the off-site water consumption of electricity generation per country.
+* Providers' sustainability reports for data center PUE, on-site WUE and location (sources in the [EcoLogits supplemental material](https://docs.google.com/spreadsheets/d/1XkPTkrGxpwWpIVIxpVvgRJuInSZsqbndTQbFGcHhdd0/), "providers" tab).
 
 Finally here are the **main hypotheses** we have made to compute the impacts.
 
 * ⚠️ **We *"guesstimate"* the model architecture of proprietary LLMs when not disclosed by the provider.** 
-* Production setup: quantized models running on data center grade servers and GPUs such as A100.
+* Production setup: models in 16-bit precision, served with a batch size of 64 on servers with eight NVIDIA H100 80GB GPUs (AWS `p5.48xlarge` as reference). The number of GPUs used by a model is rounded up to 1, 2, 4, 8...
+* Hardware lifetime of 3 years.
+* Only output tokens are counted: the length of the prompt does not change the estimate yet.
+* When a country has no data for abiotic resources, primary energy or off-site water, the world average is used.
 * Electricity mix does not depend on time (help us enhance EcoLogits and work on this [issue](https://github.com/genai-impact/ecologits/issues/42))
-* Ignore the following impacts: unused cloud resources, data center building, network and end-user devices... (for now)
+* Ignore the following impacts: unused cloud resources, data center building, network, end-user devices and water used to manufacture hardware... (for now)
+
+### Company-level impacts
+
+The 👩🏻‍💻 Companies tab scales the impacts of one request to a whole company over one day:
+
+$$ I_{day} = I_{request} \times N_{employees} \times \frac{\%_{users}}{100} \times N_{\text{requests per day}} $$
+
+For the yearly equivalents, the daily impacts are multiplied by **251 days**, the number of working days in France in 2025.
 
 ## Equivalents
 
